@@ -1,38 +1,48 @@
-name: Espacio PC Virtual
+name: Virtual PC Online
 
-# Cuándo se ejecuta este workflow
 on:
-  # Permite encenderlo manualmente con un botón en la pestaña "Actions"
   workflow_dispatch:
-  # También se ejecuta si subes cambios a la rama principal
-  push:
-    branches: [ "main" ]
+    inputs:
+      access_password:
+        description: 'Contraseña para el usuario runner'
+        required: true
+        default: '123456'
 
 jobs:
-  entorno:
-    # Pide una máquina virtual limpia con Ubuntu
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 360 # Mantiene la máquina encendida hasta 6 horas
 
     steps:
-      # 1. Descarga los archivos de tu repositorio en la máquina
-      - name: Descargar repositorio
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. Muestra qué recursos tiene la máquina virtual asignada
-      - name: Verificar recursos de la PC virtual
+      - name: Configurar usuario y contraseña
         run: |
-          echo "=== Sistema operativo ==="
-          uname -a
-          echo "=== Procesador (CPU) ==="
-          nproc
-          echo "=== Memoria RAM ==="
-          free -h
-          echo "=== Espacio en disco ==="
-          df -h /
+          echo "runner:${{ github.event.inputs.access_password }}" | sudo chpasswd
+          sudo usermod -aG sudo runner
 
-      # 3. Actualiza la lista de paquetes e instala utilidades básicas
-      - name: Instalar herramientas básicas
+      - name: Instalar escritorio XFCE y servidor RDP (xrdp)
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y curl wget git htop unzip
-          echo "Entorno listo para trabajar."
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y xfce4 xfce4-goodies xrdp dbus-x11 wget curl
+          echo "xfce4-session" > /home/runner/.xsession
+          sudo chown runner:runner /home/runner/.xsession
+          sudo systemctl restart xrdp
+          sudo adduser xrdp ssl-cert || true
+
+      - name: Conectar a Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          hostname: pc-virtual-github
+
+      - name: Mostrar IP de Tailscale y mantener encendido
+        run: |
+          echo "=========================================="
+          echo "IP de Tailscale para la Windows App:"
+          tailscale ip -4
+          echo "Usuario: runner"
+          echo "Contraseña: la que escribiste al iniciar"
+          echo "=========================================="
+          sleep 21600
