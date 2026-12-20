@@ -1,0 +1,38 @@
+name: Espacio PC Virtual
+
+# Cuándo se ejecuta este workflow
+on:
+  # Permite encenderlo manualmente con un botón en la pestaña "Actions"
+  workflow_dispatch:
+  # También se ejecuta si subes cambios a la rama principal
+  push:
+    branches: [ "main" ]
+
+jobs:
+  entorno:
+    # Pide una máquina virtual limpia con Ubuntu
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Descarga los archivos de tu repositorio en la máquina
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      # 2. Muestra qué recursos tiene la máquina virtual asignada
+      - name: Verificar recursos de la PC virtual
+        run: |
+          echo "=== Sistema operativo ==="
+          uname -a
+          echo "=== Procesador (CPU) ==="
+          nproc
+          echo "=== Memoria RAM ==="
+          free -h
+          echo "=== Espacio en disco ==="
+          df -h /
+
+      # 3. Actualiza la lista de paquetes e instala utilidades básicas
+      - name: Instalar herramientas básicas
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y curl wget git htop unzip
+          echo "Entorno listo para trabajar."
